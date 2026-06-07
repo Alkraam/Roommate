@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IrishLet Pro - Advanced Rental Portal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Leaflet CSS for Maps -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body class="bg-gray-50 text-gray-900 font-sans">
+
+    <!-- Navbar & Role Selector -->
+    <nav class="bg-white shadow-md border-b border-gray-200 sticky top-0 z-[1000]">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center space-x-6">
+                <a href="#" class="text-2xl font-bold text-emerald-600">☘️ IrishLet Pro</a>
+                <div class="bg-gray-100 p-1 rounded-lg flex space-x-1">
+                    <button id="tenantViewBtn" onclick="switchRole('tenant')" class="px-3 py-1 text-sm font-medium rounded-md bg-white shadow text-emerald-700">Tenant View</button>
+                    <button id="landlordViewBtn" onclick="switchRole('landlord')" class="px-3 py-1 text-sm font-medium rounded-md text-gray-600 hover:text-gray-900">Landlord Portal</button>
+                </div>
+            </div>
+            <div class="flex items-center space-x-4">
+                <span id="userBadge" class="text-sm bg-emerald-50 text-emerald-700 px-3 py-1 rounded-full font-semibold">Logged in as: Tenant</span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content App -->
+    <div class="max-w-7xl mx-auto px-4 py-6">
+        
+        <!-- SECTION 1: TENANT INTERACTIVE PORTAL -->
+        <div id="tenantSection" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Left Column: Search & Map -->
+            <div class="lg:col-span-7 flex flex-col space-y-4">
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200">
+                    <h2 class="text-lg font-bold mb-2">Interactive Map Search</h2>
+                    <p class="text-xs text-gray-500 mb-3">Click on any map marker pins to inspect Irish rental options instantly.</p>
+                    <div id="map" class="w-full h-[400px] rounded-lg border border-gray-300"></div>
+                </div>
+            </div>
+
+            <!-- Right Column: Property Feed -->
+            <div class="lg:col-span-5 h-[500px] overflow-y-auto pr-2">
+                <h2 class="text-xl font-bold mb-4 sticky top-0 bg-gray-50 pb-2">Available Listings</h2>
+                <div id="listingsContainer" class="space-y-4">
+                    <!-- Cards will be dynamically injected here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION 2: LANDLORD DASHBOARD -->
+        <div id="landlordSection" class="hidden bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-gray-800">Landlord Property & Application Manager</h2>
+                <button onclick="alert('In production, this triggers a listing upload wizard.')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg font-medium text-sm">+ Add New Listing</button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="bg-gray-50 p-4 rounded-lg border">
+                    <h3 class="font-semibold text-gray-700 mb-2">Your Live Listings</h3>
+                    <p class="text-3xl font-black text-emerald-600">1</p>
+                    <p class="text-xs text-gray-500 mt-1">Grand Canal Dock Studio</p>
+                </div>
+                <div class="bg-gray-50 p-4 rounded-lg border">
+                    <h3 class="font-semibold text-gray-700 mb-2">Pending Applications</h3>
+                    <p id="pendingCount" class="text-3xl font-black text-amber-500">0</p>
+                    <p class="text-xs text-gray-500 mt-1">Awaiting your reference verification</p>
+                </div>
+                <div class="bg-gray-50 p-4 rounded-lg border">
+                    <h3 class="font-semibold text-gray-700 mb-2">RTB Verification Status</h3>
+                    <p class="text-sm font-bold text-emerald-700 bg-emerald-100 inline-block px-2 py-0.5 rounded mt-2">Verified Landlord</p>
+                </div>
+            </div>
+
+            <h3 class="text-lg font-bold mt-8 mb-4">Received Digital Applications</h3>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-200 text-sm">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-4 py-3 text-left font-semibold text-gray-600">Applicant</th>
+                            <th class="px-4 py-3 text-left font-semibold text-gray-600">Property</th>
+                            <th class="px-4 py-3 text-left font-semibold text-gray-600">Monthly Income</th>
+                            <th class="px-4 py-3 text-left font-semibold text-gray-600">References Included</th>
+                            <th class="px-4 py-3 text-left font-semibold text-gray-600">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="landlordTableBody" class="divide-y divide-gray-200">
+                        <tr>
+                            <td colspan="5" class="px-4 py-6 text-center text-gray-400">No applications submitted yet. Try applying for a property as a tenant!</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- RENTAL APPLICATION MODAL -->
+    <div id="applicationModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-[2000] p-4">
+        <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 relative">
+            <h3 class="text-xl font-bold mb-2">Apply for Tenancy</h3>
+            <p id="modalPropertyTitle" class="text-sm text-emerald-600 font-semibold mb-4"></p>
+
+            <form id="rentAppForm" onsubmit="submitApplication(event)">
+                <input type="hidden" id="modalPropertyId">
+                
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Full Name</label>
+                        <input type="text" required id="applicantName" class="w-full p-2 border rounded-lg text-sm" placeholder="e.g. Siobhán O'Connor">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Estimated Net Monthly Income (€)</label>
+                        <input type="number" required id="applicantIncome" class="w-full p-2 border rounded-lg text-sm" placeholder="e.g. 3200">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Previous Landlord Reference (URL or Copy)</label>
+                        <textarea required id="applicantRef" class="w-full p-2 border rounded-lg text-sm h-20" placeholder="Paste verification text or letter confirmation link..."></textarea>
+                    </div>
+                    <div class="bg-amber-50 p-3 rounded-lg border border-amber-200 text-xs text-amber-800">
+                        ⚠️ <strong>RTB Notice:</strong> By submitting, you affirm that all declarations match requirements. No discriminatory pre-screening data is preserved.
+                    </div>
+                </div>
+
+                <div class="flex space-x-3 mt-6">
+                    <button type="button" onclick="closeModal()" class="flex-1 bg-gray-100 hover:bg-gray-200 py-2 rounded-lg font-medium text-sm">Cancel</button>
+                    <button type="submit" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-lg font-medium text-sm">Submit Secure App</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- SCRIPT INJECTION FOR SIMULATING COMPLEX FEATURES -->
+    <script>
+        let currentRole = 'tenant';
+        let map;
+        let mockApplications = [];
+
+        // Realistic Irish spatial mock data (Lat/Lng coordinates)
+        const items = [
+            { id: 101, title: "Grand Canal Dock Studio", county: "Dublin", price: 1950, ber: "A2", lat: 53.3418, lng: -6.2367 },
+            { id: 102, title: "Salthill Coastal Apartment", county: "Galway", price: 1700, ber: "B3", lat: 53.2578, lng: -9.0735 },
+            { id: 103, title: "Victorian Quarter 2-Bed", county: "Cork", price: 1600, ber: "C1", lat: 51.9032, lng: -8.4689 }
+        ];
+
+        // 1. Core Profile Switcher Logic
+        function switchRole(role) {
+            currentRole = role;
+            const tBtn = document.getElementById('tenantViewBtn');
+            const lBtn = document.getElementById('landlordViewBtn');
+            const badge = document.getElementById('userBadge');
+            
+            if(role === 'tenant') {
+                document.getElementById('tenantSection').classList.remove('hidden');
+                document.getElementById('landlordSection').classList.add('hidden');
+                tBtn.className = "px-3 py-1 text-sm font-medium rounded-md bg-white shadow text-emerald-700";
+                lBtn.className = "px-3 py-1 text-sm font-medium rounded-md text-gray-600 hover:text-gray-900";
+                badge.innerText = "Logged in as: Tenant";
+                // Recalculate leaflet rendering sizing constraints
+                setTimeout(() => map.invalidateSize(), 100);
+            } else {
+                document.getElementById('tenantSection').classList.add('hidden');
+                document.getElementById('landlordSection').classList.remove('hidden');
+                lBtn.className = "px-3 py-1 text-sm font-medium rounded-md bg-white shadow text-emerald-700";
+                tBtn.className = "px-3 py-1 text-sm font-medium rounded-md text-gray-600 hover:text-gray-900";
+                badge.innerText = "Logged in as: Landlord";
+                renderLandlordDashboard();
+            }
+        }
+
+        // 2. Interactive Map Module (Leaflet Initialization)
+        function initMap() {
+            // Centered on Ireland coordinates
+            map = L.map('map').setView([53.35, -7.8], 7);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap contributors'
+            }).addTo(map);
+
+            items.forEach(item => {
+                const marker = L.marker([item.lat, item.lng]).addTo(map);
+                marker.bindPopup(`
+                    <div class="p-1">
+                        <strong class="text-sm font-bold text-gray-900">${item.title}</strong><br/>
+                        <span class="text-emerald-600 font-extrabold">€${item.price}/mo</span> | <span>BER: ${item.ber}</span>
+                    </div>
+                `);
+            });
+        }
+
+        // 3. Render Listings Feed
+        function renderListings() {
+            const container = document.getElementById('listingsContainer');
+            container.innerHTML = '';
+            
+            items.forEach(item => {
+                container.innerHTML += `
+                    <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200 hover:border-emerald-500 transition">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <h3 class="font-bold text-gray-900 text-base">${item.title}</h3>
+                                <p class="text-xs text-gray-500">${item.county}, Ireland</p>
+                            </div>
+                            <span class="bg-gray-900 text-white font-bold text-xs px-2 py-0.5 rounded">BER ${item.ber}</span>
+                        </div>
+                        <div class="mt-4 flex justify-between items-center">
+                            <span class="text-lg font-black text-gray-900">€${item.price}<span class="text-xs text-gray-500 font-normal">/mo</span></span>
+                            <button onclick="openApplicationModal(${item.id}, '${item.title}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-2 rounded-lg">
+                                Apply Instantly
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        // 4. Rent Application Management Operations
+        function openApplicationModal(id, title) {
+            document.getElementById('modalPropertyId').value = id;
+            document.getElementById('modalPropertyTitle').innerText = title;
+            document.getElementById('applicationModal').classList.replace('hidden', 'flex');
+        }
+
+        function closeModal() {
+            document.getElementById('applicationModal').classList.replace('flex', 'hidden');
+            document.getElementById('rentAppForm').reset();
+        }
+
+        function submitApplication(e) {
+            e.preventDefault();
+            const propId = document.getElementById('modalPropertyId').value;
+            const propTitle = document.getElementById('modalPropertyTitle').innerText;
+            
+            const application = {
+                name: document.getElementById('applicantName').value,
+                income: document.getElementById('applicantIncome').value,
+                reference: document.getElementById('applicantRef').value,
+                property: propTitle,
+                status: 'Pending Verification'
+            };
+
+            mockApplications.push(application);
+            closeModal();
+            alert(`Success! Your digital tenancy application has been compiled and securely sent to the landlord matching listing ID: ${propId}.`);
+        }
+
+        function renderLandlordDashboard() {
+            const tbody = document.getElementById('landlordTableBody');
+            const countBadge = document.getElementById('pendingCount');
+            countBadge.innerText = mockApplications.length;
+
+            if(mockApplications.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-6 text-center text-gray-400">No applications submitted yet. Try applying for a property as a tenant!</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = '';
+            mockApplications.forEach(app => {
+                tbody.innerHTML += `
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-4 py-3 font-semibold text-gray-900">${app.name}</td>
+                        <td class="px-4 py-3 text-gray-600">${app.property}</td>
+                        <td class="px-4 py-3 text-gray-900 font-medium">€${app.income}</td>
+                        <td class="px-4 py-3 text-xs text-emerald-700 font-mono max-w-[150px] truncate">${app.reference}</td>
+                        <td class="px-4 py-3"><span class="bg-amber-100 text-amber-800 text-xs px-2 py-0.5 rounded font-bold">${app.status}</span></td>
+                    </tr>
+                `;
+            });
+        }
+
+        // Runtime Initialization
+        window.onload = function() {
+            initMap();
+            renderListings();
+        };
+    </script>
+</body>
+</html>
